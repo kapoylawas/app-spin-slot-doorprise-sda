@@ -4,25 +4,53 @@ import App from './App';
 import PublicRegisterPage from './PublicRegisterPage';
 import 'bootstrap/dist/css/bootstrap.min.css';
 
-const isPublicRegisterRoute = () => {
+const isPanitiaDrawRoute = () => {
   const path = window.location.pathname.replace(/\/+$/, '').toLowerCase();
   const hash = window.location.hash.toLowerCase();
-  const mode = new URLSearchParams(window.location.search).get('mode');
-  return (
-    path === '/register' ||
-    path === '/daftar' ||
-    hash === '#register' ||
-    hash === '#daftar' ||
-    mode === 'register' ||
-    mode === 'daftar'
-  );
+  const params = new URLSearchParams(window.location.search);
+  const mode = (params.get('mode') || '').toLowerCase();
+
+  if (
+    path === '/undian' ||
+    path === '/spin' ||
+    path === '/draw' ||
+    path === '/panitia' ||
+    path === '/display' ||
+    path === '/controller' ||
+    path === '/mc'
+  ) {
+    return true;
+  }
+
+  if (
+    mode === 'display' ||
+    mode === 'controller' ||
+    mode === 'mc' ||
+    mode === 'spin' ||
+    mode === 'undian' ||
+    mode === 'panitia'
+  ) {
+    return true;
+  }
+
+  if (
+    hash === '#spin' ||
+    hash === '#mc' ||
+    hash === '#controller' ||
+    hash === '#display' ||
+    hash === '#undian'
+  ) {
+    return true;
+  }
+
+  return params.has('pin');
 };
 
 const RootRouter = () => {
-  const [isRegister, setIsRegister] = useState(isPublicRegisterRoute);
+  const [isPanitia, setIsPanitia] = useState(isPanitiaDrawRoute);
 
   useEffect(() => {
-    const syncRoute = () => setIsRegister(isPublicRegisterRoute());
+    const syncRoute = () => setIsPanitia(isPanitiaDrawRoute());
     window.addEventListener('popstate', syncRoute);
     window.addEventListener('hashchange', syncRoute);
     return () => {
@@ -31,7 +59,7 @@ const RootRouter = () => {
     };
   }, []);
 
-  return isRegister ? <PublicRegisterPage /> : <App />;
+  return isPanitia ? <App /> : <PublicRegisterPage />;
 };
 
 ReactDOM.createRoot(document.getElementById('root')).render(

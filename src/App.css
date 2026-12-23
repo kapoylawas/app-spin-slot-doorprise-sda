@@ -3564,6 +3564,91 @@ body {
   color: #555;
 }
 
+.controller-timer-presets {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  width: 100%;
+}
+
+.btn-timer-preset {
+  padding: 6px 4px;
+  min-height: 36px;
+  border: 2px solid #1a1a1a;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #1a1a1a;
+  font-family: var(--font-primary);
+  font-size: 0.8rem;
+  font-weight: 800;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background-color 0.12s ease;
+}
+
+.btn-timer-preset.active {
+  background: var(--primary-color, #f59e0b);
+  color: #1a1a1a;
+  box-shadow: 2px 2px 0px #1a1a1a;
+}
+
+.btn-timer-preset:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.controller-timer-expired-badge {
+  background: #ffebee;
+  color: #c62828;
+  border: 2px solid #c62828;
+  border-radius: 8px;
+  padding: 6px 10px;
+  font-size: 0.82rem;
+  font-weight: 800;
+  text-align: center;
+}
+
+.vip-touch-timer-box {
+  width: 100%;
+  background: var(--bg-warm);
+  border: 2.5px solid #1a1a1a;
+  border-radius: 14px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 6px;
+}
+
+.vip-touch-timer-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.vip-touch-timer-label {
+  font-size: 0.9rem;
+  font-weight: 800;
+  color: #1a1a1a;
+}
+
+.vip-touch-timer-val {
+  font-size: 2rem;
+  font-weight: 900;
+  color: #1a1a1a;
+  line-height: 1;
+}
+
+.vip-touch-timer-val.is-urgent,
+.vip-touch-timer-val.is-expired {
+  color: #ef5350;
+}
+
+.vip-touch-timer-actions {
+  display: flex;
+  gap: 8px;
+}
+
 .vip-touch-close-btn {
   width: 100%;
   margin-top: 12px;

@@ -204,12 +204,12 @@ const App = () => {
 
   const dynamicBackgroundStyle = eventBackground
     ? {
-        backgroundImage: `url("${eventBackground}")`,
-        backgroundSize: "cover",
-        backgroundPosition: "center",
-        backgroundRepeat: "no-repeat",
-        backgroundAttachment: "fixed",
-      }
+      backgroundImage: `url("${eventBackground}")`,
+      backgroundSize: "cover",
+      backgroundPosition: "center",
+      backgroundRepeat: "no-repeat",
+      backgroundAttachment: "fixed",
+    }
     : undefined;
 
   const handleLogoError = (e) => {
@@ -341,7 +341,8 @@ const App = () => {
 
   // View navigation state ('spin' or 'mc')
   const [viewMode, setViewMode] = useState(() => {
-    if (window.location.hash === "#mc" || window.location.search.includes("mode=mc")) {
+    const path = window.location.pathname.replace(/\/+$/, "").toLowerCase();
+    if (path === "/mc" || window.location.hash === "#mc" || window.location.search.includes("mode=mc")) {
       return "mc";
     }
     return "spin";
@@ -350,11 +351,13 @@ const App = () => {
 
   // Socket.IO LAN Dual-Screen Control State
   const [appMode, setAppMode] = useState(() => {
+    const path = window.location.pathname.replace(/\/+$/, "").toLowerCase();
     const urlParams = new URLSearchParams(window.location.search);
     const m = urlParams.get("mode");
     if (m === "controller" || m === "display" || m === "mc") return m;
-    if (window.location.hash.includes("controller")) return "controller";
-    if (window.location.hash.includes("display")) return "display";
+    if (path === "/controller" || window.location.hash.includes("controller")) return "controller";
+    if (path === "/display" || window.location.hash.includes("display")) return "display";
+    if (path === "/mc") return "mc";
     return "single";
   });
   const [socketConnected, setSocketConnected] = useState(false);
@@ -438,7 +441,12 @@ const App = () => {
     return results;
   }, [participantSearchQuery, names, pastWinners]);
 
-  // Timer states for caller countdown (5s)
+  // Timer states for caller countdown (default 5s, configurable via Controller)
+  const [timerDuration, setTimerDuration] = useState(5);
+  const timerDurationRef = useRef(5);
+  useEffect(() => {
+    timerDurationRef.current = timerDuration;
+  }, [timerDuration]);
   const [countdown, setCountdown] = useState(5);
   const [isTimerRunning, setIsTimerRunning] = useState(false);
   const [isDisqualified, setIsDisqualified] = useState(false);
@@ -505,19 +513,27 @@ const App = () => {
         setSelectedPrizeId(pIdStr);
         selectedPrizeIdRef.current = pIdStr;
         setPrize(data.prizeName || "");
+      } else if (data.type === "SET_TIMER_DURATION") {
+        const nextDur = Number(data.duration) || 5;
+        setTimerDuration(nextDur);
+        timerDurationRef.current = nextDur;
+        setIsTimerRunning(false);
+        setCountdown(nextDur);
+        setIsDisqualified(false);
       } else if (data.type === "START_TIMER") {
         setIsTimerRunning(true);
       } else if (data.type === "STOP_TIMER") {
         setIsTimerRunning(false);
       } else if (data.type === "RESET_TIMER") {
+        const dur = Number(data.duration) || timerDurationRef.current || 5;
         setIsTimerRunning(false);
-        setCountdown(5);
+        setCountdown(dur);
         setIsDisqualified(false);
       } else if (data.type === "CLOSE_WINNER") {
         setWinner(false);
         setWinnerData(null);
         setIsTimerRunning(false);
-        setCountdown(5);
+        setCountdown(timerDurationRef.current || 5);
         setIsDisqualified(false);
         fetchData();
       } else if (data.type === "SPIN_WIN") {
@@ -1151,10 +1167,21 @@ const App = () => {
     setWinner(false);
     setWinnerData(null);
     setIsTimerRunning(false);
-    setCountdown(5);
+    setCountdown(timerDurationRef.current || 5);
     setIsDisqualified(false);
     // Re-sync with API to get fresh eligible list & prizes
     await fetchData();
+  };
+
+  const changeTimerDuration = (seconds) => {
+    const dur = Number(seconds) || 5;
+    triggerHaptic(25);
+    setTimerDuration(dur);
+    timerDurationRef.current = dur;
+    setIsTimerRunning(false);
+    setCountdown(dur);
+    setIsDisqualified(false);
+    sendRemoteAction("SET_TIMER_DURATION", { duration: dur });
   };
 
   const startTimer = () => {
@@ -1173,10 +1200,11 @@ const App = () => {
   };
 
   const resetTimer = () => {
+    const dur = timerDurationRef.current || 5;
     triggerHaptic(35);
-    sendRemoteAction("RESET_TIMER");
+    sendRemoteAction("RESET_TIMER", { duration: dur });
     setIsTimerRunning(false);
-    setCountdown(5);
+    setCountdown(dur);
     setIsDisqualified(false);
     // Restore status back to SAH if reset before close
     setPastWinners((prevLog) => {
@@ -1353,7 +1381,7 @@ const App = () => {
           <div className="app-lock-badge">🔒 AKSES DILINDUNGI KHUSUS PANITIA / MC</div>
           <h2 className="app-lock-title">{eventTitle}</h2>
           <p className="app-lock-desc">
-            Sistem pengundian dikunci untuk mencegah akses tidak sah dari perangkat luar di alamat <code>http://10.1.18.100</code>.
+            Sistem pengundian dikunci untuk mencegah akses tidak sah dari perangkat luar.
           </p>
 
           <form onSubmit={handleUnlockSubmit} className="app-lock-form">
@@ -1388,79 +1416,79 @@ const App = () => {
 
       {/* Top Header Navigation Bar with View Switcher (hidden in VIP Touch Mode for distraction-free stage use) */}
       {!(appMode === "controller" && isVipTouchMode) && (
-      <nav className="top-nav-tabs">
-        <div className="top-nav-brand">
-          <img src={eventLogo} alt={eventTitle} onError={handleLogoError} />
-          <span className="brand-text">{eventTitle}</span>
-        </div>
-
-        <div className="view-switcher">
-          <button
-            className={`view-tab-btn ${appMode === "display" || (appMode !== "controller" && viewMode === "spin") ? "active" : ""}`}
-            onClick={() => {
-              setAppMode("display");
-              setViewMode("spin");
-              window.history.pushState({}, "", "?mode=display");
-            }}
-          >
-            📺 <span>Videotron</span>
-          </button>
-          <button
-            className={`view-tab-btn ${appMode === "controller" ? "active" : ""}`}
-            onClick={() => {
-              setAppMode("controller");
-              window.history.pushState({}, "", "?mode=controller");
-            }}
-          >
-            🎮 <span>Controller</span>
-          </button>
-          <button
-            className={`view-tab-btn ${appMode === "mc" || viewMode === "mc" ? "active" : ""}`}
-            onClick={() => {
-              setAppMode("mc");
-              setViewMode("mc");
-              window.history.pushState({}, "", "?mode=mc#mc");
-            }}
-          >
-            🎤 <span>Mode MC</span>
-          </button>
-        </div>
-
-        <div className="top-nav-right-actions">
-          <button
-            className="btn-search-participant-toggle"
-            onClick={() => setShowSearchModal(true)}
-            title="Cari & Cek Status Peserta"
-          >
-            🔍 <span className="action-btn-text">Cek Status</span>
-          </button>
-
-          <button
-            className={`btn-fullscreen-toggle ${isFullscreen ? "is-active" : ""}`}
-            onClick={toggleFullscreen}
-            title="Toggle Mode Fullscreen / Layar Penuh (Tekan 'F')"
-          >
-            {isFullscreen ? "↙ Keluar" : "⛶ Fullscreen"}
-          </button>
-
-          <button
-            className="btn-lock-app-toggle"
-            onClick={handleLockApp}
-            title="Kunci Akses Aplikasi"
-          >
-            🔒 <span className="action-btn-text">Kunci</span>
-          </button>
-
-          <div className="live-indicator">
-            <span className={`pulse-dot ${socketConnected ? "green" : "red"}`}></span>
-            <span className="live-indicator-label">
-              {socketConnected
-                ? `LAN OK (${socketClients.display} Display)`
-                : "OFFLINE"}
-            </span>
+        <nav className="top-nav-tabs">
+          <div className="top-nav-brand">
+            <img src={eventLogo} alt={eventTitle} onError={handleLogoError} />
+            <span className="brand-text">{eventTitle}</span>
           </div>
-        </div>
-      </nav>
+
+          <div className="view-switcher">
+            <button
+              className={`view-tab-btn ${appMode === "display" || (appMode !== "controller" && viewMode === "spin") ? "active" : ""}`}
+              onClick={() => {
+                setAppMode("display");
+                setViewMode("spin");
+                window.history.pushState({}, "", "?mode=display");
+              }}
+            >
+              📺 <span>Videotron</span>
+            </button>
+            <button
+              className={`view-tab-btn ${appMode === "controller" ? "active" : ""}`}
+              onClick={() => {
+                setAppMode("controller");
+                window.history.pushState({}, "", "?mode=controller");
+              }}
+            >
+              🎮 <span>Controller</span>
+            </button>
+            <button
+              className={`view-tab-btn ${appMode === "mc" || viewMode === "mc" ? "active" : ""}`}
+              onClick={() => {
+                setAppMode("mc");
+                setViewMode("mc");
+                window.history.pushState({}, "", "?mode=mc#mc");
+              }}
+            >
+              🎤 <span>Mode MC</span>
+            </button>
+          </div>
+
+          <div className="top-nav-right-actions">
+            <button
+              className="btn-search-participant-toggle"
+              onClick={() => setShowSearchModal(true)}
+              title="Cari & Cek Status Peserta"
+            >
+              🔍 <span className="action-btn-text">Cek Status</span>
+            </button>
+
+            <button
+              className={`btn-fullscreen-toggle ${isFullscreen ? "is-active" : ""}`}
+              onClick={toggleFullscreen}
+              title="Toggle Mode Fullscreen / Layar Penuh (Tekan 'F')"
+            >
+              {isFullscreen ? "↙ Keluar" : "⛶ Fullscreen"}
+            </button>
+
+            <button
+              className="btn-lock-app-toggle"
+              onClick={handleLockApp}
+              title="Kunci Akses Aplikasi"
+            >
+              🔒 <span className="action-btn-text">Kunci</span>
+            </button>
+
+            <div className="live-indicator">
+              <span className={`pulse-dot ${socketConnected ? "green" : "red"}`}></span>
+              <span className="live-indicator-label">
+                {socketConnected
+                  ? `LAN OK (${socketClients.display} Display)`
+                  : "OFFLINE"}
+              </span>
+            </div>
+          </div>
+        </nav>
       )}
 
       {/* Toast Alert */}
@@ -1516,7 +1544,9 @@ const App = () => {
 
             {winner && winnerData ? (
               <div className="vip-touch-winner-card animate-zoom-in">
-                <div className="vip-touch-winner-badge">🏆 PEMENANG TERPILIH</div>
+                <div className="vip-touch-winner-badge">
+                  {isDisqualified ? "❌ PEMENANG HANGUS / GUGUR" : "🏆 PEMENANG TERPILIH"}
+                </div>
                 <h2 className="vip-touch-winner-name">{winnerData.nama}</h2>
                 {winnerData.couponNumber && (
                   <div className="vip-touch-winner-coupon">🎟️ {winnerData.couponNumber}</div>
@@ -1524,6 +1554,57 @@ const App = () => {
                 <div className="vip-touch-winner-meta">
                   🏛️ {winnerData.instansi} • 🎁 {prize}
                 </div>
+
+                {/* Countdown Timer Controls in VIP Touch Mode */}
+                <div className="vip-touch-timer-box">
+                  <div className="vip-touch-timer-top">
+                    <span className="vip-touch-timer-label">⏱️ Hitung Mundur Panggilan</span>
+                    <span className={`vip-touch-timer-val ${countdown <= 3 && countdown > 0 ? "is-urgent" : ""} ${isDisqualified ? "is-expired" : ""}`}>
+                      {countdown}s
+                    </span>
+                  </div>
+                  <div className="controller-timer-presets">
+                    {[5, 10, 15, 30].map((sec) => (
+                      <button
+                        key={sec}
+                        type="button"
+                        disabled={isTimerRunning}
+                        onClick={() => changeTimerDuration(sec)}
+                        className={`btn-timer-preset ${timerDuration === sec ? "active" : ""}`}
+                      >
+                        {sec}d
+                      </button>
+                    ))}
+                  </div>
+                  <div className="vip-touch-timer-actions">
+                    {!isTimerRunning ? (
+                      <button
+                        type="button"
+                        onClick={startTimer}
+                        disabled={countdown <= 0}
+                        className="btn-ctrl-timer btn-ctrl-timer-start"
+                      >
+                        ▶️ Mulai Hitung ({countdown}s)
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={stopTimer}
+                        className="btn-ctrl-timer btn-ctrl-timer-pause"
+                      >
+                        ⏸️ Hentikan (Hadir)
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={resetTimer}
+                      className="btn-ctrl-timer btn-ctrl-timer-reset"
+                    >
+                      🔄 Reset
+                    </button>
+                  </div>
+                </div>
+
                 <button
                   type="button"
                   onClick={closeWinnerModal}
@@ -1568,160 +1649,182 @@ const App = () => {
             </div>
           </div>
         ) : (
-        <div className="controller-container animate-fade-in">
-          {/* Header Banner */}
-          <div className="controller-header-card">
-            <div className="controller-title-block">
-              <h2>🎮 REMOTE CONTROLLER</h2>
-              <p>Operator Tombol Pengacak Doorprize Panggung</p>
+          <div className="controller-container animate-fade-in">
+            {/* Header Banner */}
+            <div className="controller-header-card">
+              <div className="controller-title-block">
+                <h2>🎮 REMOTE CONTROLLER</h2>
+                <p>Operator Tombol Pengacak Doorprize Panggung</p>
+              </div>
+              <div className="controller-status-badges">
+                <button
+                  type="button"
+                  className="btn-vip-mode-toggle"
+                  onClick={() => setIsVipTouchMode(true)}
+                  title="Tampilan tombol besar khusus layar HP VIP / Bupati"
+                >
+                  👑 Mode VIP (Tombol Besar)
+                </button>
+                <span className={`badge-socket-status ${socketConnected ? "active" : "inactive"}`}>
+                  {socketConnected ? "🟢 Socket LAN Active" : "🔴 Disconnected"}
+                </span>
+                <span className="badge-display-count">
+                  📺 Layar Display: {socketClients.display} Online
+                </span>
+              </div>
             </div>
-            <div className="controller-status-badges">
-              <button
-                type="button"
-                className="btn-vip-mode-toggle"
-                onClick={() => setIsVipTouchMode(true)}
-                title="Tampilan tombol besar khusus layar HP VIP / Bupati"
-              >
-                👑 Mode VIP (Tombol Besar)
-              </button>
-              <span className={`badge-socket-status ${socketConnected ? "active" : "inactive"}`}>
-                {socketConnected ? "🟢 Socket LAN Active" : "🔴 Disconnected"}
-              </span>
-              <span className="badge-display-count">
-                📺 Layar Display: {socketClients.display} Online
-              </span>
-            </div>
-          </div>
 
-          {/* Grid Layout */}
-          <div className="controller-main-grid">
-            {/* Left Card: Big Spin Control */}
-            <div className="controller-card">
-              <div>
-                <h3 className="controller-card-title">
-                  1. KONTROL UTAMA TOMBOL ACAK
-                </h3>
-                <div className="controller-selected-prize-box">
-                  <div className="controller-selected-prize-label">HADIAH TERPILIH DI PANGGUNG:</div>
-                  <div className="controller-selected-prize-val">
-                    {selectedPrizeObj ? `🎁 ${selectedPrizeObj.name.toUpperCase()} (Sisa: ${selectedPrizeObj.remaining_quota}/${selectedPrizeObj.total_quota})` : "⚠️ BELUM MEMILIH HADIAH"}
+            {/* Grid Layout */}
+            <div className="controller-main-grid">
+              {/* Left Card: Big Spin Control */}
+              <div className="controller-card">
+                <div>
+                  <h3 className="controller-card-title">
+                    1. KONTROL UTAMA TOMBOL ACAK
+                  </h3>
+                  <div className="controller-selected-prize-box">
+                    <div className="controller-selected-prize-label">HADIAH TERPILIH DI PANGGUNG:</div>
+                    <div className="controller-selected-prize-val">
+                      {selectedPrizeObj ? `🎁 ${selectedPrizeObj.name.toUpperCase()} (Sisa: ${selectedPrizeObj.remaining_quota}/${selectedPrizeObj.total_quota})` : "⚠️ BELUM MEMILIH HADIAH"}
+                    </div>
                   </div>
                 </div>
+
+                <button
+                  disabled={rolling || isPrizeQuotaExhausted}
+                  onClick={() => startDraw(false)}
+                  className={`controller-buzzer-btn ${rolling ? "is-rolling" : ""}`}
+                >
+                  <div>
+                    <div>{rolling ? "🎰 SEDANG MENGACAK DI PANGGUNG..." : "🎲 ACAK PEMENANG DI PANGGUNG"}</div>
+                    {!rolling && (
+                      <div className="controller-buzzer-subtext">
+                        👆 Sentuh Tombol / Tekan SPACE / Remote Clicker
+                      </div>
+                    )}
+                  </div>
+                </button>
               </div>
 
-              <button
-                disabled={rolling || isPrizeQuotaExhausted}
-                onClick={() => startDraw(false)}
-                className={`controller-buzzer-btn ${rolling ? "is-rolling" : ""}`}
-              >
-                <div>
-                  <div>{rolling ? "🎰 SEDANG MENGACAK DI PANGGUNG..." : "🎲 ACAK PEMENANG DI PANGGUNG"}</div>
-                  {!rolling && (
-                    <div className="controller-buzzer-subtext">
-                      👆 Sentuh Tombol / Tekan SPACE / Remote Clicker
+              {/* Right Card: Prize Picker Grid */}
+              <div className="controller-card">
+                <h3 className="controller-card-title">
+                  2. PILIH HADIAH UNDIAN
+                </h3>
+                <div className="controller-prize-list">
+                  {prizesList.length > 0 ? (
+                    prizesList.map((p, idx) => {
+                      const isSelected = String(p.id) === String(selectedPrizeId);
+                      const isZero = p.remaining_quota <= 0;
+                      return (
+                        <button
+                          key={p.id}
+                          disabled={rolling || isZero}
+                          onClick={() => selectPrizeDirect(p)}
+                          className={`controller-prize-btn ${isSelected ? "is-selected" : ""}`}
+                        >
+                          <span>#{idx + 1} 🎁 {p.name}</span>
+                          <span className={`controller-prize-badge ${isZero ? "is-zero" : ""}`}>
+                            {isZero ? "HABIS" : `Sisa: ${p.remaining_quota}`}
+                          </span>
+                        </button>
+                      );
+                    })
+                  ) : (
+                    <div className="controller-empty-prizes">
+                      🎁 Belum ada hadiah aktif pada acara ini.
                     </div>
                   )}
                 </div>
+              </div>
+            </div>
+
+            {/* Active Winner Control Panel */}
+            {winner && winnerData && (
+              <div className="controller-winner-card">
+                <h3 className="controller-card-title" style={{ color: "#1a1a1a", marginBottom: "16px" }}>
+                  🏆 PEMENANG TERPILIH DI LAYAR PANGGUNG
+                </h3>
+                <div className="controller-winner-grid">
+                  <div>
+                    <h2 style={{ fontSize: "1.6rem", fontWeight: "900", color: "#1a1a1a", margin: 0 }}>{winnerData.nama}</h2>
+                    {winnerData.couponNumber && (
+                      <p style={{ margin: "6px 0", fontSize: "1.05rem", fontWeight: "900", color: "var(--primary-color, var(--color-orange))" }}>
+                        🎟️ No. Kupon: {winnerData.couponNumber}
+                      </p>
+                    )}
+                    <p style={{ margin: "6px 0", fontSize: "1.05rem", fontWeight: "700" }}>🏛️ {winnerData.instansi}</p>
+                    <p style={{ margin: "6px 0", fontSize: "1rem", fontWeight: "800", color: "var(--color-orange)" }}>📞 {maskPhoneNumber(winnerData.phone || winnerData.telp)}</p>
+                    <p style={{ margin: "6px 0", fontSize: "1.1rem", fontWeight: "900", color: "var(--color-green)" }}>🎁 Hadiah: {prize}</p>
+                  </div>
+
+                  <div className="controller-timer-box">
+                    <div className="controller-timer-display">
+                      <span style={{ fontWeight: "800", fontSize: "1rem" }}>⏱️ Hitung Mundur Panggilan:</span>
+                      <span className={`controller-timer-val ${countdown <= 3 && countdown > 0 ? "is-urgent" : ""}`}>
+                        {countdown}s
+                      </span>
+                    </div>
+                    <div className="controller-timer-presets">
+                      {[5, 10, 15, 30].map((sec) => (
+                        <button
+                          key={sec}
+                          type="button"
+                          disabled={isTimerRunning}
+                          onClick={() => changeTimerDuration(sec)}
+                          className={`btn-timer-preset ${timerDuration === sec ? "active" : ""}`}
+                        >
+                          {sec} Detik
+                        </button>
+                      ))}
+                    </div>
+                    {isDisqualified && (
+                      <div className="controller-timer-expired-badge">
+                        ❌ Waktu habis! Pemenang tercatat HANGUS.
+                      </div>
+                    )}
+                    <div className="controller-timer-btns">
+                      {!isTimerRunning ? (
+                        <button
+                          onClick={startTimer}
+                          disabled={countdown <= 0}
+                          className="btn-ctrl-timer btn-ctrl-timer-start"
+                        >
+                          ▶️ Mulai Hitung ({countdown}s)
+                        </button>
+                      ) : (
+                        <button onClick={stopTimer} className="btn-ctrl-timer btn-ctrl-timer-pause">
+                          ⏸️ Hentikan (Hadir)
+                        </button>
+                      )}
+                      <button onClick={resetTimer} className="btn-ctrl-timer btn-ctrl-timer-reset">
+                        🔄 Reset ({timerDuration}s)
+                      </button>
+                      <button onClick={closeWinnerModal} className="btn-ctrl-timer btn-ctrl-timer-close">
+                        ✅ Tutup Modal (Panggung)
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Quick Shortcuts */}
+            <div className="controller-actions-row">
+              <a href="?mode=display" target="_blank" rel="noreferrer" className="btn-ctrl-action" style={{ background: "var(--color-blue)", color: "#fff" }}>
+                📺 Buka Display Panggung (Tab Baru)
+              </a>
+              <a href="/register" target="_blank" rel="noreferrer" className="btn-ctrl-action" style={{ background: "var(--color-green)", color: "#fff" }}>
+                📝 Buka Form Daftar Publik
+              </a>
+              <button onClick={() => setShowSearchModal(true)} className="btn-ctrl-action" style={{ background: "#fff", color: "#1a1a1a" }}>
+                🔍 Cek Status Peserta
+              </button>
+              <button onClick={resetLottery} className="btn-ctrl-action" style={{ background: "var(--color-red-light)", color: "var(--color-red)", borderColor: "var(--color-red)" }}>
+                ⚠️ Reset Data Undian
               </button>
             </div>
-
-            {/* Right Card: Prize Picker Grid */}
-            <div className="controller-card">
-              <h3 className="controller-card-title">
-                2. PILIH HADIAH UNDIAN
-              </h3>
-              <div className="controller-prize-list">
-                {prizesList.length > 0 ? (
-                  prizesList.map((p, idx) => {
-                    const isSelected = String(p.id) === String(selectedPrizeId);
-                    const isZero = p.remaining_quota <= 0;
-                    return (
-                      <button
-                        key={p.id}
-                        disabled={rolling || isZero}
-                        onClick={() => selectPrizeDirect(p)}
-                        className={`controller-prize-btn ${isSelected ? "is-selected" : ""}`}
-                      >
-                        <span>#{idx + 1} 🎁 {p.name}</span>
-                        <span className={`controller-prize-badge ${isZero ? "is-zero" : ""}`}>
-                          {isZero ? "HABIS" : `Sisa: ${p.remaining_quota}`}
-                        </span>
-                      </button>
-                    );
-                  })
-                ) : (
-                  <div className="controller-empty-prizes">
-                    🎁 Belum ada hadiah aktif pada acara ini.
-                  </div>
-                )}
-              </div>
-            </div>
           </div>
-
-          {/* Active Winner Control Panel */}
-          {winner && winnerData && (
-            <div className="controller-winner-card">
-              <h3 className="controller-card-title" style={{ color: "#1a1a1a", marginBottom: "16px" }}>
-                🏆 PEMENANG TERPILIH DI LAYAR PANGGUNG
-              </h3>
-              <div className="controller-winner-grid">
-                <div>
-                  <h2 style={{ fontSize: "1.6rem", fontWeight: "900", color: "#1a1a1a", margin: 0 }}>{winnerData.nama}</h2>
-                  {winnerData.couponNumber && (
-                    <p style={{ margin: "6px 0", fontSize: "1.05rem", fontWeight: "900", color: "var(--primary-color, var(--color-orange))" }}>
-                      🎟️ No. Kupon: {winnerData.couponNumber}
-                    </p>
-                  )}
-                  <p style={{ margin: "6px 0", fontSize: "1.05rem", fontWeight: "700" }}>🏛️ {winnerData.instansi}</p>
-                  <p style={{ margin: "6px 0", fontSize: "1rem", fontWeight: "800", color: "var(--color-orange)" }}>📞 {maskPhoneNumber(winnerData.phone || winnerData.telp)}</p>
-                  <p style={{ margin: "6px 0", fontSize: "1.1rem", fontWeight: "900", color: "var(--color-green)" }}>🎁 Hadiah: {prize}</p>
-                </div>
-
-                <div className="controller-timer-box">
-                  <div className="controller-timer-display">
-                    <span style={{ fontWeight: "800", fontSize: "1rem" }}>⏱️ Timer Pemanggilan:</span>
-                    <span className={`controller-timer-val ${countdown <= 3 ? "is-urgent" : ""}`}>
-                      {countdown}s
-                    </span>
-                  </div>
-                  <div className="controller-timer-btns">
-                    {!isTimerRunning ? (
-                      <button onClick={startTimer} className="btn-ctrl-timer btn-ctrl-timer-start">
-                        ▶️ Start (5s)
-                      </button>
-                    ) : (
-                      <button onClick={stopTimer} className="btn-ctrl-timer btn-ctrl-timer-pause">
-                        ⏸️ Pause
-                      </button>
-                    )}
-                    <button onClick={resetTimer} className="btn-ctrl-timer btn-ctrl-timer-reset">
-                      🔄 Reset
-                    </button>
-                    <button onClick={closeWinnerModal} className="btn-ctrl-timer btn-ctrl-timer-close">
-                      ✅ Tutup Modal (Panggung)
-                    </button>
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* Quick Shortcuts */}
-          <div className="controller-actions-row">
-            <a href="?mode=display" target="_blank" rel="noreferrer" className="btn-ctrl-action" style={{ background: "var(--color-blue)", color: "#fff" }}>
-              📺 Buka Display Panggung (Tab Baru)
-            </a>
-            <a href="/register" target="_blank" rel="noreferrer" className="btn-ctrl-action" style={{ background: "var(--color-green)", color: "#fff" }}>
-              📝 Buka Form Daftar Publik
-            </a>
-            <button onClick={() => setShowSearchModal(true)} className="btn-ctrl-action" style={{ background: "#fff", color: "#1a1a1a" }}>
-              🔍 Cek Status Peserta
-            </button>
-            <button onClick={resetLottery} className="btn-ctrl-action" style={{ background: "var(--color-red-light)", color: "var(--color-red)", borderColor: "var(--color-red)" }}>
-              ⚠️ Reset Data Undian
-            </button>
-          </div>
-        </div>
         )
       ) : viewMode === "mc" ? (
         <div className="mc-container animate-fade-in">
@@ -2173,7 +2276,7 @@ const App = () => {
 
                 {/* Countdown Timer Calling Box */}
                 <div className="timer-caller-box">
-                  <div className="timer-display-header">⏱️ Hitung Mundur Panggilan (5 Detik)</div>
+                  <div className="timer-display-header">⏱️ Hitung Mundur Panggilan ({timerDuration} Detik)</div>
                   <div className={`timer-number ${countdown <= 3 && countdown > 0 ? "urgent" : ""} ${isDisqualified ? "expired" : ""}`}>
                     {countdown} <span className="timer-unit">Detik</span>
                   </div>
@@ -2187,7 +2290,7 @@ const App = () => {
                   <div className="timer-controls">
                     {!isTimerRunning && countdown > 0 && (
                       <button className="btn-timer start" onClick={startTimer}>
-                        ▶️ Mulai Hitung (10s) <span style={{ fontSize: "0.75rem", opacity: 0.85 }}>(Tekan T / Klik)</span>
+                        ▶️ Mulai Hitung ({countdown}s) <span style={{ fontSize: "0.75rem", opacity: 0.85 }}>(Tekan T / Klik)</span>
                       </button>
                     )}
                     {isTimerRunning && (
@@ -2195,9 +2298,9 @@ const App = () => {
                         ⏸️ Hentikan Counter (Hadir) <span style={{ fontSize: "0.75rem", opacity: 0.85 }}>(T)</span>
                       </button>
                     )}
-                    {(isDisqualified || countdown < 10) && (
+                    {(isDisqualified || countdown < timerDuration) && (
                       <button className="btn-timer reset" onClick={resetTimer}>
-                        🔄 Reset Timer (10s) <span style={{ fontSize: "0.75rem", opacity: 0.85 }}>(R)</span>
+                        🔄 Reset Timer ({timerDuration}s) <span style={{ fontSize: "0.75rem", opacity: 0.85 }}>(R)</span>
                       </button>
                     )}
                   </div>
