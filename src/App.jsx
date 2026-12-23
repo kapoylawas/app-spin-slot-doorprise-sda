@@ -2118,7 +2118,7 @@ const App = () => {
                             <div className="slot-item-card">
                               <div className="slot-item-name">{item.nama}</div>
                               <div className="slot-item-instansi">
-                                {item.couponNumber ? `🎟️ ${item.couponNumber} • ` : ""}{item.instansi || "Peserta"}
+                                {item.couponNumber ? `🎟️ ${item.couponNumber}` : (item.instansi || "Peserta")}
                               </div>
                             </div>
                           ) : (
@@ -2245,7 +2245,9 @@ const App = () => {
                   <p className="prize-won-tag">MEMENANGKAN {prize.toUpperCase()}</p>
 
                   <h2 className="winner-name-glow">{winnerData.nama}</h2>
-                  <h4 className="winner-instansi-detail">{winnerData.instansi || "Peserta"}</h4>
+                  <h4 className="winner-instansi-detail">
+                    {winnerData.couponNumber ? `🎟️ No. Undian: ${winnerData.couponNumber}` : (winnerData.instansi || "Peserta")}
+                  </h4>
 
                   <div className="winner-metadata-box">
                     {winnerData.couponNumber && (
