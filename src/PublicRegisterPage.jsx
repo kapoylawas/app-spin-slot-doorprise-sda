@@ -192,8 +192,6 @@ const PublicRegisterPage = () => {
     const localErrors = {};
     if (!formData.nik || formData.nik.length !== 16) {
       localErrors.nik = ["NIK wajib diisi tepat 16 digit angka."];
-    } else if (!formData.nik.startsWith("3515")) {
-      localErrors.nik = ["Maaf, pendaftaran khusus untuk warga ber-KTP Kabupaten Sidoarjo (NIK diawali 3515)."];
     }
     if (!formData.name.trim()) {
       localErrors.name = ["Nama lengkap wajib diisi."];
@@ -476,7 +474,7 @@ const PublicRegisterPage = () => {
               <form className="pub-reg-form" onSubmit={handleRegisterSubmit} noValidate>
                 <h2 className="pub-form-heading">Formulir Pendaftaran Peserta</h2>
                 <p className="pub-form-hint">
-                  Khusus warga ber-KTP <strong>Kabupaten Sidoarjo (NIK 3515...)</strong>. Kolom
+                  Khusus warga ber-KTP <strong>Kabupaten Sidoarjo</strong>. Kolom
                   bertanda <span className="req-star">*</span> wajib diisi.
                 </p>
 
@@ -486,31 +484,22 @@ const PublicRegisterPage = () => {
 
                 <div className="pub-field-group">
                   <label htmlFor="reg-nik">
-                    NIK KTP Sidoarjo (16 Digit, awalan 3515) <span className="req-star">*</span>
+                    NIK (16 Digit) <span className="req-star">*</span>
                   </label>
                   <input
                     id="reg-nik"
                     type="text"
                     inputMode="numeric"
-                    placeholder="Contoh: 3515010101900001"
+                    placeholder="Masukkan 16 digit NIK sesuai KTP"
                     value={formData.nik}
                     onChange={(e) => handleInputChange("nik", e.target.value)}
-                    className={
-                      fieldErrors.nik ||
-                      (formData.nik.length >= 4 && !formData.nik.startsWith("3515"))
-                        ? "is-invalid"
-                        : ""
-                    }
+                    className={fieldErrors.nik ? "is-invalid" : ""}
                     maxLength={16}
                     required
                   />
                   <div className="pub-field-meta">
                     <span className="pub-field-error">
-                      {fieldErrors.nik
-                        ? fieldErrors.nik[0]
-                        : formData.nik.length >= 4 && !formData.nik.startsWith("3515")
-                          ? "⚠️ NIK bukan KTP Kabupaten Sidoarjo (harus diawali 3515)."
-                          : ""}
+                      {fieldErrors.nik ? fieldErrors.nik[0] : ""}
                     </span>
                     <span className="pub-char-count">{formData.nik.length}/16</span>
                   </div>
