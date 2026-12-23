@@ -6,16 +6,66 @@ import * as XLSX from "xlsx";
 
 const sidoarjoImage = "/sidoarjo.png";
 
-// Server API Configuration
-// const API_BASE_URL = "http://10.1.18.99/api";
-const API_BASE_URL = "https://apidoorprize.sidoarjokab.go.id/api";
-const API_TOKEN = "1|TXAIpA4yt4sGcqueUUsi5cU3OP0dX3hM4J1pSeJq83a6b1a3";
+// Server API Configuration (supports Vite .env: VITE_API_BASE_URL & VITE_API_TOKEN)
+const API_BASE_URL = (
+  import.meta.env.VITE_API_BASE_URL || "https://apidoorprize.sidoarjokab.go.id/api"
+).replace(/\/+$/, "");
+const API_TOKEN =
+  import.meta.env.VITE_API_TOKEN || "1|TXAIpA4yt4sGcqueUUsi5cU3OP0dX3hM4J1pSeJq83a6b1a3";
 
 const getApiHeaders = () => ({
   Authorization: `Bearer ${API_TOKEN}`,
   Accept: "application/json",
   "Content-Type": "application/json",
 });
+
+// Optional event override from URL query (?event_slug=... or ?event_id=...)
+const getEventQueryParams = () => {
+  if (typeof window === "undefined") return {};
+  const urlParams = new URLSearchParams(window.location.search);
+  const params = {};
+  const eventSlug = urlParams.get("event_slug");
+  const eventId = urlParams.get("event_id");
+  if (eventSlug) params.event_slug = eventSlug;
+  if (eventId) params.event_id = eventId;
+  return params;
+};
+
+// Color helpers for dynamic --primary-color theme derivation
+const normalizeHexColor = (hex) => {
+  if (typeof hex !== "string") return null;
+  const cleaned = hex.trim();
+  if (/^#[0-9a-fA-F]{6}$/.test(cleaned)) return cleaned;
+  if (/^#[0-9a-fA-F]{3}$/.test(cleaned)) {
+    return (
+      "#" +
+      cleaned
+        .slice(1)
+        .split("")
+        .map((c) => c + c)
+        .join("")
+    );
+  }
+  return null;
+};
+
+const darkenHexColor = (hex, amount = 0.14) => {
+  const valid = normalizeHexColor(hex) || "#f59e0b";
+  const num = parseInt(valid.slice(1), 16);
+  const r = Math.max(0, Math.round(((num >> 16) & 0xff) * (1 - amount)));
+  const g = Math.max(0, Math.round(((num >> 8) & 0xff) * (1 - amount)));
+  const b = Math.max(0, Math.round((num & 0xff) * (1 - amount)));
+  return `#${((1 << 24) + (r << 16) + (g << 8) + b).toString(16).slice(1)}`;
+};
+
+const lightenHexColor = (hex, ratio = 0.86) => {
+  const valid = normalizeHexColor(hex) || "#f59e0b";
+  const num = parseInt(valid.slice(1), 16);
+  const r = Math.min(255, Math.round(((num >> 16) & 0xff) * (1 - ratio) + 255 * ratio));
+  const g = Math.min(255, Math.round(((num >> 8) & 0xff) * (1 - ratio) + 255 * ratio));
+  const b = Math.min(255, Math.round((num & 0xff) * (1 - ratio) + 255 * ratio));
+  return `#${((1 << 24) + (r << 16) + (g << 8) + b).toString(16).slice(1)}`;
+};
 
 
 
@@ -131,6 +181,44 @@ const Confetti = () => {
 };
 
 const App = () => {
+  // Dynamic active event branding & theme from GET /api/draw/event
+  const [eventConfig, setEventConfig] = useState(null);
+
+  const eventTitle = eventConfig?.name || "SIDOARJO LUCKY DRAW";
+  const eventSubtitle = eventConfig?.subtitle || "Sistem Pengundian Doorprize Digital Terpadu";
+  const eventLogo = eventConfig?.logo_url || sidoarjoImage;
+  const eventBackground = eventConfig?.background_url || null;
+  const eventPrimaryColor = normalizeHexColor(eventConfig?.primary_color) || "#f59e0b";
+
+  useEffect(() => {
+    const root = document.documentElement;
+    root.style.setProperty("--primary-color", eventPrimaryColor);
+    root.style.setProperty("--color-orange", eventPrimaryColor);
+    root.style.setProperty("--color-orange-hover", darkenHexColor(eventPrimaryColor, 0.14));
+    root.style.setProperty("--color-orange-light", lightenHexColor(eventPrimaryColor, 0.86));
+  }, [eventPrimaryColor]);
+
+  useEffect(() => {
+    document.title = eventConfig?.name || "Undian Sidoarjo";
+  }, [eventConfig?.name]);
+
+  const dynamicBackgroundStyle = eventBackground
+    ? {
+        backgroundImage: `url("${eventBackground}")`,
+        backgroundSize: "cover",
+        backgroundPosition: "center",
+        backgroundRepeat: "no-repeat",
+        backgroundAttachment: "fixed",
+      }
+    : undefined;
+
+  const handleLogoError = (e) => {
+    if (e.currentTarget.src !== window.location.origin + sidoarjoImage) {
+      e.currentTarget.onerror = null;
+      e.currentTarget.src = sidoarjoImage;
+    }
+  };
+
   // State for all participants (filters out winners)
   const [names, setNames] = useState([]);
   const [prizesList, setPrizesList] = useState([]);
@@ -272,6 +360,10 @@ const App = () => {
   const [socketConnected, setSocketConnected] = useState(false);
   const [socketClients, setSocketClients] = useState({ total: 0, controller: 0, display: 0 });
   const socketRef = useRef(null);
+  const [isVipTouchMode, setIsVipTouchMode] = useState(() => {
+    const urlParams = new URLSearchParams(window.location.search);
+    return urlParams.get("vip") === "1" || urlParams.get("vip") === "true";
+  });
 
   // State for past winners list
   const [pastWinners, setPastWinners] = useState([]);
@@ -298,11 +390,13 @@ const App = () => {
           (p.nama && p.nama.toLowerCase().includes(q)) ||
           (p.instansi && p.instansi.toLowerCase().includes(q)) ||
           (p.telp && p.telp.includes(q)) ||
-          (p.nik && String(p.nik).includes(q))
+          (p.nik && String(p.nik).includes(q)) ||
+          (p.couponNumber && p.couponNumber.toLowerCase().includes(q))
       )
       .map((p) => ({
         id: p.id,
         nama: p.nama,
+        couponNumber: p.couponNumber || "-",
         nik: p.nik ? String(p.nik) : "-",
         instansi: p.instansi || "Peserta",
         phone: p.telp || "-",
@@ -317,11 +411,13 @@ const App = () => {
           (w.nama && w.nama.toLowerCase().includes(q)) ||
           (w.instansi && w.instansi.toLowerCase().includes(q)) ||
           (w.phone && w.phone.includes(q)) ||
-          (w.nik && String(w.nik).includes(q))
+          (w.nik && String(w.nik).includes(q)) ||
+          (w.couponNumber && w.couponNumber.toLowerCase().includes(q))
       )
       .map((w) => ({
         id: w.id,
         nama: w.nama,
+        couponNumber: w.couponNumber || "-",
         nik: w.nik || "-",
         instansi: w.instansi || "Peserta",
         phone: w.phone || "-",
@@ -602,14 +698,36 @@ const App = () => {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [winner, viewMode, appMode, rolling, showResetModal, cancelTargetWinner, selectedPrizeId, prizesList, isTimerRunning, countdown, isDisqualified]);
 
+  // Fetch active event metadata & branding (title, subtitle, logo, background, primary_color)
+  const fetchEventConfig = async () => {
+    try {
+      const res = await axios.get(`${API_BASE_URL}/draw/event`, {
+        headers: getApiHeaders(),
+        params: getEventQueryParams(),
+      });
+      if (res.data?.data) {
+        setEventConfig((prev) =>
+          JSON.stringify(prev) === JSON.stringify(res.data.data) ? prev : res.data.data
+        );
+      }
+    } catch (error) {
+      console.warn("Gagal memuat konfigurasi acara (/draw/event), menggunakan tampilan default:", error?.message || error);
+    }
+  };
+
   // Fetch data from local API (isSilent = true for background polling without UI flickering)
   const fetchData = async (isSilent = false) => {
-    if (!isSilent) setIsRefreshing(true);
+    const silent = isSilent === true;
+    if (!silent) {
+      setIsRefreshing(true);
+      fetchEventConfig();
+    }
     try {
+      const eventParams = getEventQueryParams();
       const [participantsRes, prizesRes, resultsRes] = await Promise.all([
-        axios.get(`${API_BASE_URL}/draw/participants`, { headers: getApiHeaders() }),
-        axios.get(`${API_BASE_URL}/draw/prizes`, { headers: getApiHeaders() }),
-        axios.get(`${API_BASE_URL}/draw/results`, { headers: getApiHeaders() }),
+        axios.get(`${API_BASE_URL}/draw/participants`, { headers: getApiHeaders(), params: eventParams }),
+        axios.get(`${API_BASE_URL}/draw/prizes`, { headers: getApiHeaders(), params: eventParams }),
+        axios.get(`${API_BASE_URL}/draw/results`, { headers: getApiHeaders(), params: eventParams }),
       ]);
 
       // 1. Process Participants Data
@@ -617,8 +735,12 @@ const App = () => {
         ...p,
         nama: p.name,
         telp: p.phone,
+        couponNumber: p.coupon_number || null,
         instansi: p.nik ? maskNik(p.nik) : (p.instansi || "Peserta"),
+        kecamatan: p.kecamatan || "-",
         desa: p.desa || p.village || p.desa_name || p.village_name || p.kelurahan || "-",
+        rt: p.rt || "",
+        rw: p.rw || "",
       }));
       setNames(fetchedParticipants);
 
@@ -649,10 +771,14 @@ const App = () => {
         id: r.participant_id,
         prizeId: r.prize_id,
         nama: r.participant?.name || "Peserta",
+        couponNumber: r.participant?.coupon_number || null,
         nik: r.participant?.nik ? String(r.participant.nik) : "-",
         maskedNik: r.participant?.nik ? maskNik(r.participant.nik) : (r.participant?.instansi || r.participant?.kab_name || "Peserta"),
         instansi: r.participant?.instansi || r.participant?.kab_name || "Peserta",
+        kecamatan: r.participant?.kecamatan || "-",
         desa: r.participant?.desa || r.participant?.village || r.participant?.desa_name || r.participant?.village_name || r.participant?.kelurahan || "-",
+        rt: r.participant?.rt || "",
+        rw: r.participant?.rw || "",
         phone: r.participant?.phone || r.participant?.telp || "-",
         prize: r.prize?.name || "-",
         drawTime: new Date(r.submitted_at || r.created_at).toLocaleTimeString("id-ID", {
@@ -712,7 +838,7 @@ const App = () => {
     } catch (error) {
       console.error("Error fetching data from API:", error);
     } finally {
-      if (!isSilent) setIsRefreshing(false);
+      if (!silent) setIsRefreshing(false);
     }
   };
 
@@ -728,6 +854,7 @@ const App = () => {
 
       const res = await axios.post(`${API_BASE_URL}/draw/results`, payload, {
         headers: getApiHeaders(),
+        params: getEventQueryParams(),
       });
       console.log("Hasil undian berhasil disimpan ke server:", res.data);
       return true;
@@ -742,6 +869,7 @@ const App = () => {
       const payload = { participant_id: participantId };
       const res = await axios.post(`${API_BASE_URL}/draw/results/cancel`, payload, {
         headers: getApiHeaders(),
+        params: getEventQueryParams(),
       });
       console.log("Hasil undian berhasil dibatalkan dari server:", res.data);
       return true;
@@ -774,7 +902,16 @@ const App = () => {
       }
     }, 2500);
 
-    return () => clearInterval(interval);
+    const eventInterval = setInterval(() => {
+      if (!isDrawingRef.current) {
+        fetchEventConfig();
+      }
+    }, 5000);
+
+    return () => {
+      clearInterval(interval);
+      clearInterval(eventInterval);
+    };
   }, []);
 
   // Effect for 10-second caller timer
@@ -1059,7 +1196,10 @@ const App = () => {
 
   const confirmReset = async () => {
     try {
-      const res = await axios.post(`${API_BASE_URL}/draw/reset`, {}, { headers: getApiHeaders() });
+      const res = await axios.post(`${API_BASE_URL}/draw/reset`, {}, {
+        headers: getApiHeaders(),
+        params: getEventQueryParams(),
+      });
       if (res.data?.status === "success") {
         setPastWinners([]);
         setWinner(false);
@@ -1087,10 +1227,12 @@ const App = () => {
     return (
       (w.nama && w.nama.toLowerCase().includes(q)) ||
       (w.instansi && w.instansi.toLowerCase().includes(q)) ||
+      (w.kecamatan && w.kecamatan.toLowerCase().includes(q)) ||
       (w.desa && w.desa.toLowerCase().includes(q)) ||
       (w.prize && w.prize.toLowerCase().includes(q)) ||
       (w.phone && w.phone.toLowerCase().includes(q)) ||
-      (w.nik && w.nik.toLowerCase().includes(q))
+      (w.nik && w.nik.toLowerCase().includes(q)) ||
+      (w.couponNumber && w.couponNumber.toLowerCase().includes(q))
     );
   });
 
@@ -1111,6 +1253,10 @@ const App = () => {
         "No. Telepon": w.phone !== "-" ? String(w.phone) : "-",
         "Hadiah": w.prize ? w.prize.toUpperCase() : "-",
         "Status": w.isDisqualified || w.statusText === "HANGUS" ? "HANGUS" : "SAH",
+        "No. Kupon": w.couponNumber || "-",
+        "Kecamatan": w.kecamatan || "-",
+        "RT": w.rt || "-",
+        "RW": w.rw || "-",
       }));
 
       const worksheet = XLSX.utils.json_to_sheet(dataToExport);
@@ -1190,14 +1336,22 @@ const App = () => {
 
   if (!isUnlocked) {
     return (
-      <div className="app-lock-overlay">
+      <div
+        className={`app-lock-overlay ${eventBackground ? "has-custom-bg" : ""}`}
+        style={dynamicBackgroundStyle}
+      >
         <div className="app-lock-card animate-zoom-in">
           <div className="app-lock-logo-wrapper">
-            <img src={sidoarjoImage} alt="Logo Sidoarjo" className="app-lock-logo" />
+            <img
+              src={eventLogo}
+              alt={eventTitle}
+              className="app-lock-logo"
+              onError={handleLogoError}
+            />
           </div>
 
           <div className="app-lock-badge">🔒 AKSES DILINDUNGI KHUSUS PANITIA / MC</div>
-          <h2 className="app-lock-title">SIDOARJO LUCKY DRAW</h2>
+          <h2 className="app-lock-title">{eventTitle}</h2>
           <p className="app-lock-desc">
             Sistem pengundian dikunci untuk mencegah akses tidak sah dari perangkat luar di alamat <code>http://10.1.18.100</code>.
           </p>
@@ -1227,13 +1381,17 @@ const App = () => {
   }
 
   return (
-    <div className={`lucky-draw-root ${viewMode === "spin" ? "videotron-mode" : "mc-mode"} ${isFullscreen ? "is-fullscreen" : ""}`}>
+    <div
+      className={`lucky-draw-root ${appMode === "controller" ? "controller-mode" : viewMode === "spin" ? "videotron-mode" : "mc-mode"} ${isFullscreen ? "is-fullscreen" : ""} ${eventBackground ? "has-custom-bg" : ""} ${appMode === "controller" && isVipTouchMode ? "is-vip-touch-mode" : ""}`}
+      style={dynamicBackgroundStyle}
+    >
 
-      {/* Top Header Navigation Bar with View Switcher */}
+      {/* Top Header Navigation Bar with View Switcher (hidden in VIP Touch Mode for distraction-free stage use) */}
+      {!(appMode === "controller" && isVipTouchMode) && (
       <nav className="top-nav-tabs">
         <div className="top-nav-brand">
-          <img src={sidoarjoImage} alt="Logo Sidoarjo" />
-          <span className="brand-text">SIDOARJO LUCKY DRAW</span>
+          <img src={eventLogo} alt={eventTitle} onError={handleLogoError} />
+          <span className="brand-text">{eventTitle}</span>
         </div>
 
         <div className="view-switcher">
@@ -1303,6 +1461,7 @@ const App = () => {
           </div>
         </div>
       </nav>
+      )}
 
       {/* Toast Alert */}
       {showToast && (
@@ -1315,9 +1474,100 @@ const App = () => {
       {winner && (viewMode === "spin" || appMode === "display") && <Confetti />}
 
       {/* ============================================================
-         VIEW MODE: REMOTE CONTROLLER DASHBOARD (KOMPUTER A)
+         VIEW MODE: REMOTE CONTROLLER DASHBOARD (KOMPUTER A / HP VIP)
          ============================================================ */}
       {appMode === "controller" ? (
+        isVipTouchMode ? (
+          /* VIP / Bupati Distraction-Free Fullscreen Mobile Buzzer */
+          <div className="vip-touch-wrapper animate-fade-in">
+            <div className="vip-touch-header">
+              <img
+                src={eventLogo}
+                alt={eventTitle}
+                className="vip-touch-logo"
+                onError={handleLogoError}
+              />
+              <div className="vip-touch-heading">
+                <h1>{eventTitle}</h1>
+                <div className="vip-touch-status-row">
+                  <span className={`badge-socket-status ${socketConnected ? "active" : "inactive"}`}>
+                    {socketConnected ? "🟢 Terhubung" : "🔴 Offline"}
+                  </span>
+                  <span className="badge-display-count">
+                    📺 {socketClients.display} Layar
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <div className="vip-touch-prize-card">
+              <span className="vip-touch-prize-label">HADIAH YANG DIUNDI</span>
+              <div className="vip-touch-prize-name">
+                {selectedPrizeObj
+                  ? `🎁 ${selectedPrizeObj.name.toUpperCase()}`
+                  : "⚠️ BELUM ADA HADIAH DIPILIH"}
+              </div>
+              {selectedPrizeObj && (
+                <div className="vip-touch-prize-quota">
+                  Sisa Kuota: <strong>{selectedPrizeObj.remaining_quota}</strong> / {selectedPrizeObj.total_quota}
+                </div>
+              )}
+            </div>
+
+            {winner && winnerData ? (
+              <div className="vip-touch-winner-card animate-zoom-in">
+                <div className="vip-touch-winner-badge">🏆 PEMENANG TERPILIH</div>
+                <h2 className="vip-touch-winner-name">{winnerData.nama}</h2>
+                {winnerData.couponNumber && (
+                  <div className="vip-touch-winner-coupon">🎟️ {winnerData.couponNumber}</div>
+                )}
+                <div className="vip-touch-winner-meta">
+                  🏛️ {winnerData.instansi} • 🎁 {prize}
+                </div>
+                <button
+                  type="button"
+                  onClick={closeWinnerModal}
+                  className="vip-touch-close-btn"
+                >
+                  ✅ TUTUP & LANJUT UNDIAN
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                disabled={rolling || isPrizeQuotaExhausted}
+                onClick={() => startDraw(false)}
+                className={`vip-touch-buzzer ${rolling ? "is-rolling" : ""}`}
+              >
+                <span className="vip-touch-buzzer-icon">
+                  {rolling ? "🎰" : "👆"}
+                </span>
+                <span className="vip-touch-buzzer-label">
+                  {rolling
+                    ? "SEDANG MENGACAK..."
+                    : isPrizeQuotaExhausted
+                      ? "KUOTA HADIAH HABIS"
+                      : "TEKAN UNTUK ACAK PEMENANG"}
+                </span>
+                {!rolling && !isPrizeQuotaExhausted && (
+                  <span className="vip-touch-buzzer-hint">
+                    Sentuh layar untuk memutar undian di panggung
+                  </span>
+                )}
+              </button>
+            )}
+
+            <div className="vip-touch-footer">
+              <button
+                type="button"
+                className="vip-touch-exit-btn"
+                onClick={() => setIsVipTouchMode(false)}
+              >
+                ⚙️ Kembali ke Mode Panitia (Pilih Hadiah)
+              </button>
+            </div>
+          </div>
+        ) : (
         <div className="controller-container animate-fade-in">
           {/* Header Banner */}
           <div className="controller-header-card">
@@ -1326,6 +1576,14 @@ const App = () => {
               <p>Operator Tombol Pengacak Doorprize Panggung</p>
             </div>
             <div className="controller-status-badges">
+              <button
+                type="button"
+                className="btn-vip-mode-toggle"
+                onClick={() => setIsVipTouchMode(true)}
+                title="Tampilan tombol besar khusus layar HP VIP / Bupati"
+              >
+                👑 Mode VIP (Tombol Besar)
+              </button>
               <span className={`badge-socket-status ${socketConnected ? "active" : "inactive"}`}>
                 {socketConnected ? "🟢 Socket LAN Active" : "🔴 Disconnected"}
               </span>
@@ -1373,23 +1631,29 @@ const App = () => {
                 2. PILIH HADIAH UNDIAN
               </h3>
               <div className="controller-prize-list">
-                {prizesList.map((p, idx) => {
-                  const isSelected = String(p.id) === String(selectedPrizeId);
-                  const isZero = p.remaining_quota <= 0;
-                  return (
-                    <button
-                      key={p.id}
-                      disabled={rolling || isZero}
-                      onClick={() => selectPrizeDirect(p)}
-                      className={`controller-prize-btn ${isSelected ? "is-selected" : ""}`}
-                    >
-                      <span>#{idx + 1} 🎁 {p.name}</span>
-                      <span className={`controller-prize-badge ${isZero ? "is-zero" : ""}`}>
-                        {isZero ? "HABIS" : `Sisa: ${p.remaining_quota}`}
-                      </span>
-                    </button>
-                  );
-                })}
+                {prizesList.length > 0 ? (
+                  prizesList.map((p, idx) => {
+                    const isSelected = String(p.id) === String(selectedPrizeId);
+                    const isZero = p.remaining_quota <= 0;
+                    return (
+                      <button
+                        key={p.id}
+                        disabled={rolling || isZero}
+                        onClick={() => selectPrizeDirect(p)}
+                        className={`controller-prize-btn ${isSelected ? "is-selected" : ""}`}
+                      >
+                        <span>#{idx + 1} 🎁 {p.name}</span>
+                        <span className={`controller-prize-badge ${isZero ? "is-zero" : ""}`}>
+                          {isZero ? "HABIS" : `Sisa: ${p.remaining_quota}`}
+                        </span>
+                      </button>
+                    );
+                  })
+                ) : (
+                  <div className="controller-empty-prizes">
+                    🎁 Belum ada hadiah aktif pada acara ini.
+                  </div>
+                )}
               </div>
             </div>
           </div>
@@ -1403,6 +1667,11 @@ const App = () => {
               <div className="controller-winner-grid">
                 <div>
                   <h2 style={{ fontSize: "1.6rem", fontWeight: "900", color: "#1a1a1a", margin: 0 }}>{winnerData.nama}</h2>
+                  {winnerData.couponNumber && (
+                    <p style={{ margin: "6px 0", fontSize: "1.05rem", fontWeight: "900", color: "var(--primary-color, var(--color-orange))" }}>
+                      🎟️ No. Kupon: {winnerData.couponNumber}
+                    </p>
+                  )}
                   <p style={{ margin: "6px 0", fontSize: "1.05rem", fontWeight: "700" }}>🏛️ {winnerData.instansi}</p>
                   <p style={{ margin: "6px 0", fontSize: "1rem", fontWeight: "800", color: "var(--color-orange)" }}>📞 {maskPhoneNumber(winnerData.phone || winnerData.telp)}</p>
                   <p style={{ margin: "6px 0", fontSize: "1.1rem", fontWeight: "900", color: "var(--color-green)" }}>🎁 Hadiah: {prize}</p>
@@ -1442,6 +1711,9 @@ const App = () => {
             <a href="?mode=display" target="_blank" rel="noreferrer" className="btn-ctrl-action" style={{ background: "var(--color-blue)", color: "#fff" }}>
               📺 Buka Display Panggung (Tab Baru)
             </a>
+            <a href="/register" target="_blank" rel="noreferrer" className="btn-ctrl-action" style={{ background: "var(--color-green)", color: "#fff" }}>
+              📝 Buka Form Daftar Publik
+            </a>
             <button onClick={() => setShowSearchModal(true)} className="btn-ctrl-action" style={{ background: "#fff", color: "#1a1a1a" }}>
               🔍 Cek Status Peserta
             </button>
@@ -1450,6 +1722,7 @@ const App = () => {
             </button>
           </div>
         </div>
+        )
       ) : viewMode === "mc" ? (
         <div className="mc-container animate-fade-in">
           {/* Spotlight Banner: Latest Winner */}
@@ -1464,6 +1737,11 @@ const App = () => {
                     🎁 HADIAH: {pastWinners[0].prize ? pastWinners[0].prize.toUpperCase() : "-"}
                   </div>
                   <div className="mc-spotlight-name">{pastWinners[0].nama}</div>
+                  {pastWinners[0].couponNumber && (
+                    <div className="mc-spotlight-instansi" style={{ color: "var(--color-yellow)", fontWeight: "900", fontSize: "1.15rem", marginTop: "4px" }}>
+                      🎟️ No. Kupon: {pastWinners[0].couponNumber}
+                    </div>
+                  )}
                   <div className="mc-spotlight-instansi" style={{ color: "var(--color-orange)", fontWeight: "800", fontSize: "1.1rem" }}>
                     🆔 NIK: {pastWinners[0].nik !== "-" ? pastWinners[0].nik : "---"}
                   </div>
@@ -1565,6 +1843,7 @@ const App = () => {
                     <tr>
                       <th>No</th>
                       <th>Waktu</th>
+                      <th>No. Kupon</th>
                       <th>Nama Pemenang</th>
                       <th>NIK (Lengkap)</th>
                       <th>Kota / Kabupaten</th>
@@ -1584,6 +1863,9 @@ const App = () => {
                         >
                           <td data-label="No">{filteredMcWinners.length - idx}</td>
                           <td data-label="Waktu">{w.drawTime}</td>
+                          <td data-label="No. Kupon" style={{ fontWeight: "900", color: "var(--color-orange-hover)" }}>
+                            {w.couponNumber || "-"}
+                          </td>
                           <td data-label="Nama Pemenang" style={{ color: "#1a1a1a", fontSize: "1.05rem", fontWeight: "800" }}>
                             {w.nama} {isLatest && <span style={{ fontSize: "0.8rem", color: "var(--color-orange)", marginLeft: "6px" }}>(Terbaru)</span>}
                           </td>
@@ -1591,7 +1873,11 @@ const App = () => {
                             {w.nik !== "-" ? w.nik : "-"}
                           </td>
                           <td data-label="Kota / Kabupaten">{w.instansi || "Peserta"}</td>
-                          <td data-label="Desa">{w.desa || "-"}</td>
+                          <td data-label="Desa">
+                            {w.desa || "-"}
+                            {w.kecamatan && w.kecamatan !== "-" ? `, Kec. ${w.kecamatan}` : ""}
+                            {w.rt || w.rw ? ` (RT ${w.rt || "-"} / RW ${w.rw || "-"})` : ""}
+                          </td>
                           <td data-label="No. Telepon (Lengkap)" style={{ fontWeight: "800", color: "#1a1a1a" }}>
                             {w.phone || "-"}
                           </td>
@@ -1635,10 +1921,15 @@ const App = () => {
           {/* Header */}
           <header className="lucky-draw-header">
             <div className="logo-wrapper">
-              <img src={sidoarjoImage} alt="Logo Sidoarjo" className="sidoarjo-logo" />
+              <img
+                src={eventLogo}
+                alt={eventTitle}
+                className="sidoarjo-logo"
+                onError={handleLogoError}
+              />
             </div>
-            <h1 className="main-title">SIDOARJO LUCKY DRAW</h1>
-            <p className="subtitle">Sistem Pengundian Doorprize Digital Terpadu</p>
+            <h1 className="main-title">{eventTitle}</h1>
+            <p className="subtitle">{eventSubtitle}</p>
           </header>
 
           {/* Stats Row */}
@@ -1724,7 +2015,7 @@ const App = () => {
                             <div className="slot-item-card">
                               <div className="slot-item-name">{item.nama}</div>
                               <div className="slot-item-instansi">
-                                {item.instansi || "Peserta"}
+                                {item.couponNumber ? `🎟️ ${item.couponNumber} • ` : ""}{item.instansi || "Peserta"}
                               </div>
                             </div>
                           ) : (
@@ -1854,6 +2145,14 @@ const App = () => {
                   <h4 className="winner-instansi-detail">{winnerData.instansi || "Peserta"}</h4>
 
                   <div className="winner-metadata-box">
+                    {winnerData.couponNumber && (
+                      <div className="meta-row">
+                        <span className="meta-label">Nomor Kupon</span>
+                        <span className="meta-val" style={{ fontWeight: "900", letterSpacing: "1px" }}>
+                          🎟️ {winnerData.couponNumber}
+                        </span>
+                      </div>
+                    )}
                     <div className="meta-row">
                       <span className="meta-label">Nomor Telepon</span>
                       <span className="meta-val">
@@ -1924,7 +2223,12 @@ const App = () => {
         <div className="reset-modal-overlay" onClick={() => setShowResetModal(false)}>
           <div className="reset-modal-card animate-zoom-in" onClick={(e) => e.stopPropagation()}>
             <div className="reset-modal-icon">
-              <img src={sidoarjoImage} alt="Logo Sidoarjo" className="reset-modal-logo" />
+              <img
+                src={eventLogo}
+                alt={eventTitle}
+                className="reset-modal-logo"
+                onError={handleLogoError}
+              />
             </div>
 
             <h3 className="reset-modal-title">Reset Seluruh Data Pemenang?</h3>

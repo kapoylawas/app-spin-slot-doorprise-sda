@@ -17,7 +17,8 @@
   --border-thin: 2px solid #1a1a1a;
   --border-dashed: 2px dashed #1a1a1a;
 
-  --color-orange: #f5a623;
+  --primary-color: #f59e0b;
+  --color-orange: var(--primary-color);
   --color-orange-hover: #e69517;
   --color-orange-light: #fff3d6;
   --color-yellow: #ffe066;
@@ -187,9 +188,22 @@ body {
   margin-bottom: 12px;
 }
 
+.lucky-draw-root.has-custom-bg .lucky-draw-header {
+  background: rgba(255, 253, 247, 0.85);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  border: var(--border-thick);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
+  padding: 20px 28px;
+  margin: 20px auto 20px auto;
+  max-width: 780px;
+}
+
 .sidoarjo-logo {
   height: 100px;
   width: auto;
+  max-width: 260px;
   object-fit: contain;
   animation: bounceIn 0.6s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
@@ -2935,6 +2949,16 @@ body {
    CONTROLLER DASHBOARD & MOBILE TOUCHSCREEN OPTIMIZATIONS
    ============================================================ */
 
+.lucky-draw-root.controller-mode,
+.lucky-draw-root.controller-mode.is-fullscreen {
+  height: auto;
+  max-height: none;
+  min-height: 100dvh;
+  overflow-x: hidden;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
 .controller-container {
   padding: 20px;
   max-width: 1200px;
@@ -3311,152 +3335,433 @@ body {
   box-shadow: none;
 }
 
+.btn-vip-mode-toggle {
+  padding: 8px 14px;
+  border-radius: 20px;
+  border: 2px solid #ffe066;
+  background: var(--primary-color, #f59e0b);
+  color: #1a1a1a;
+  font-family: var(--font-primary);
+  font-size: 0.85rem;
+  font-weight: 900;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 0.12s ease;
+}
+
+.btn-vip-mode-toggle:active {
+  transform: scale(0.96);
+}
+
+.controller-empty-prizes {
+  padding: 28px 16px;
+  text-align: center;
+  color: #777;
+  font-weight: 700;
+  font-size: 0.92rem;
+  background: #fafafa;
+  border: 2px dashed #ddd;
+  border-radius: 12px;
+}
+
+/* ============================================================
+   VIP / BUPATI FULLSCREEN TOUCHSCREEN BUZZER MODE
+   ============================================================ */
+.lucky-draw-root.is-vip-touch-mode {
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.vip-touch-wrapper {
+  min-height: 100dvh;
+  width: 100%;
+  max-width: 560px;
+  margin: 0 auto;
+  padding: 16px 16px calc(20px + env(safe-area-inset-bottom, 0px)) 16px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 14px;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.vip-touch-header {
+  background: #1a1a1a;
+  color: #ffffff;
+  border: 3px solid #1a1a1a;
+  border-radius: 16px;
+  box-shadow: 4px 4px 0px #1a1a1a;
+  padding: 14px 16px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.vip-touch-logo {
+  height: 52px;
+  width: auto;
+  max-width: 80px;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
+.vip-touch-heading {
+  flex: 1;
+  min-width: 0;
+}
+
+.vip-touch-heading h1 {
+  margin: 0 0 6px 0;
+  font-size: 1.15rem;
+  font-weight: 900;
+  color: var(--color-yellow);
+  line-height: 1.2;
+  word-break: break-word;
+}
+
+.vip-touch-status-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.vip-touch-prize-card {
+  background: #ffffff;
+  border: 3px solid #1a1a1a;
+  border-radius: 16px;
+  box-shadow: 4px 4px 0px #1a1a1a;
+  padding: 16px 18px;
+  text-align: center;
+}
+
+.vip-touch-prize-label {
+  display: block;
+  font-size: 0.78rem;
+  font-weight: 900;
+  letter-spacing: 1px;
+  color: #666;
+}
+
+.vip-touch-prize-name {
+  margin-top: 6px;
+  font-size: 1.35rem;
+  font-weight: 900;
+  color: var(--primary-color, #f59e0b);
+  line-height: 1.25;
+}
+
+.vip-touch-prize-quota {
+  margin-top: 6px;
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: #444;
+}
+
+.vip-touch-buzzer {
+  flex: 1;
+  min-height: 220px;
+  width: 100%;
+  padding: 28px 20px;
+  border: 5px solid #1a1a1a;
+  border-radius: 26px;
+  background: linear-gradient(145deg, var(--primary-color, #f59e0b), #ff5722);
+  color: #ffffff;
+  box-shadow: 0 10px 0 #1a1a1a;
+  font-family: var(--font-primary);
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  text-align: center;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 0.08s ease, box-shadow 0.08s ease;
+}
+
+.vip-touch-buzzer:active:not(:disabled) {
+  transform: translateY(7px) scale(0.985);
+  box-shadow: 0 3px 0 #1a1a1a;
+}
+
+.vip-touch-buzzer:disabled {
+  background: #9e9e9e;
+  box-shadow: 0 4px 0 #555;
+  cursor: not-allowed;
+}
+
+.vip-touch-buzzer.is-rolling {
+  animation: pulseBuzzer 1s infinite ease-in-out;
+}
+
+.vip-touch-buzzer-icon {
+  font-size: 3.4rem;
+  line-height: 1;
+}
+
+.vip-touch-buzzer-label {
+  font-size: clamp(1.45rem, 6vw, 2rem);
+  font-weight: 900;
+  letter-spacing: 0.5px;
+  line-height: 1.2;
+  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.25);
+}
+
+.vip-touch-buzzer-hint {
+  font-size: 0.9rem;
+  font-weight: 700;
+  opacity: 0.92;
+}
+
+.vip-touch-winner-card {
+  flex: 1;
+  background: #ffffff;
+  border: 4px solid #1a1a1a;
+  border-radius: 22px;
+  box-shadow: 6px 6px 0px #1a1a1a;
+  padding: 24px 18px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 10px;
+}
+
+.vip-touch-winner-badge {
+  background: var(--color-yellow);
+  border: 2px solid #1a1a1a;
+  padding: 6px 16px;
+  border-radius: 999px;
+  font-size: 0.85rem;
+  font-weight: 900;
+}
+
+.vip-touch-winner-name {
+  margin: 4px 0 0 0;
+  font-size: clamp(1.6rem, 6.5vw, 2.2rem);
+  font-weight: 900;
+  color: #1a1a1a;
+}
+
+.vip-touch-winner-coupon {
+  font-size: 1.2rem;
+  font-weight: 900;
+  color: var(--primary-color, #f59e0b);
+}
+
+.vip-touch-winner-meta {
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: #555;
+}
+
+.vip-touch-close-btn {
+  width: 100%;
+  margin-top: 12px;
+  min-height: 62px;
+  padding: 14px 18px;
+  border: 3px solid #1a1a1a;
+  border-radius: 16px;
+  background: var(--color-green);
+  color: #ffffff;
+  font-family: var(--font-primary);
+  font-size: 1.15rem;
+  font-weight: 900;
+  box-shadow: 4px 4px 0px #1a1a1a;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.vip-touch-close-btn:active {
+  transform: translate(3px, 3px);
+  box-shadow: 1px 1px 0px #1a1a1a;
+}
+
+.vip-touch-footer {
+  text-align: center;
+}
+
+.vip-touch-exit-btn {
+  width: 100%;
+  min-height: 46px;
+  padding: 10px 14px;
+  border: 2px solid #1a1a1a;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.92);
+  color: #333;
+  font-family: var(--font-primary);
+  font-size: 0.88rem;
+  font-weight: 800;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
 /* Mobile & Touchscreen Specific Adaptations (<= 768px) */
 @media (max-width: 768px) {
   .controller-container {
-    padding: 8px 10px;
+    padding: 10px 12px calc(24px + env(safe-area-inset-bottom, 0px)) 12px;
     max-width: 100%;
   }
 
   .controller-header-card {
-    padding: 8px 12px;
-    border-radius: 10px;
-    margin-bottom: 8px;
+    padding: 12px 14px;
+    border-radius: 14px;
+    margin-bottom: 12px;
     display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 6px;
-    box-shadow: 2px 2px 0px #1a1a1a;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+    box-shadow: 3px 3px 0px #1a1a1a;
   }
 
   .controller-title-block h2 {
-    font-size: 0.95rem;
+    font-size: 1.05rem;
   }
 
   .controller-title-block p {
-    display: none; /* Hide redundant long subtitle on mobile */
+    display: none;
   }
 
   .controller-status-badges {
-    width: auto;
-    gap: 4px;
+    width: 100%;
+    gap: 6px;
+    justify-content: flex-start;
+  }
+
+  .btn-vip-mode-toggle {
+    width: 100%;
+    justify-content: center;
+    min-height: 46px;
+    font-size: 0.95rem;
+    border-radius: 12px;
   }
 
   .badge-socket-status,
   .badge-display-count {
-    padding: 3px 7px;
-    font-size: 0.72rem;
-    border-radius: 10px;
+    padding: 5px 10px;
+    font-size: 0.78rem;
+    border-radius: 12px;
   }
 
   .controller-main-grid {
     grid-template-columns: 1fr;
-    gap: 8px;
+    gap: 12px;
   }
 
   .controller-card {
-    padding: 12px;
-    border-radius: 12px;
-    box-shadow: 3px 3px 0px #1a1a1a;
-  }
-
-  .controller-card-title {
-    font-size: 0.9rem;
-    margin-bottom: 6px;
-    padding-bottom: 4px;
-  }
-
-  .controller-selected-prize-box {
-    padding: 8px 10px;
-    margin-bottom: 8px;
-    border-radius: 8px;
-  }
-
-  .controller-selected-prize-label {
-    font-size: 0.68rem;
-  }
-
-  .controller-selected-prize-val {
-    font-size: 1rem;
-    margin-top: 2px;
-  }
-
-  .controller-buzzer-btn {
-    padding: 16px 10px;
-    font-size: 1.15rem;
-    border-radius: 12px;
-    min-height: 58px;
-    border-width: 3px;
+    padding: 16px 14px;
+    border-radius: 14px;
     box-shadow: 4px 4px 0px #1a1a1a;
   }
 
+  .controller-card-title {
+    font-size: 0.95rem;
+    margin-bottom: 10px;
+    padding-bottom: 6px;
+  }
+
+  .controller-selected-prize-box {
+    padding: 12px;
+    margin-bottom: 12px;
+    border-radius: 10px;
+  }
+
+  .controller-selected-prize-label {
+    font-size: 0.72rem;
+  }
+
+  .controller-selected-prize-val {
+    font-size: 1.1rem;
+    margin-top: 3px;
+  }
+
+  .controller-buzzer-btn {
+    padding: 24px 16px;
+    font-size: 1.35rem;
+    border-radius: 18px;
+    min-height: 116px;
+    border-width: 4px;
+    box-shadow: 5px 5px 0px #1a1a1a;
+  }
+
   .controller-buzzer-subtext {
-    font-size: 0.68rem;
-    margin-top: 2px;
+    font-size: 0.78rem;
+    margin-top: 6px;
   }
 
   .controller-prize-list {
-    max-height: 220px;
-    gap: 6px;
+    max-height: 280px;
+    gap: 8px;
   }
 
   .controller-prize-btn {
-    padding: 8px 10px;
-    font-size: 0.82rem;
-    min-height: 40px;
-    border-radius: 8px;
+    padding: 12px 14px;
+    font-size: 0.92rem;
+    min-height: 52px;
+    border-radius: 12px;
   }
 
   .controller-prize-badge {
-    font-size: 0.75rem;
-    padding: 2px 6px;
-    border-radius: 6px;
+    font-size: 0.8rem;
+    padding: 4px 8px;
+    border-radius: 8px;
   }
 
   .controller-winner-card {
-    padding: 12px;
-    border-radius: 12px;
-    margin-top: 8px;
+    padding: 16px 14px;
+    border-radius: 14px;
+    margin-top: 12px;
   }
 
   .controller-winner-grid {
     grid-template-columns: 1fr;
-    gap: 8px;
+    gap: 12px;
   }
 
   .controller-timer-box {
-    padding: 8px 10px;
-    border-radius: 10px;
-    gap: 6px;
+    padding: 12px;
+    border-radius: 12px;
+    gap: 10px;
   }
 
   .controller-timer-val {
-    font-size: 1.5rem;
+    font-size: 1.85rem;
   }
 
   .btn-ctrl-timer {
-    min-height: 38px;
-    padding: 6px 8px;
-    font-size: 0.8rem;
-    border-radius: 8px;
+    min-height: 50px;
+    padding: 10px 12px;
+    font-size: 0.92rem;
+    border-radius: 10px;
   }
 
   .btn-ctrl-timer-close {
-    min-height: 40px;
-    font-size: 0.85rem;
+    min-height: 54px;
+    font-size: 1rem;
   }
 
   .controller-actions-row {
-    flex-direction: column;
-    gap: 6px;
-    margin-top: 8px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-top: 12px;
   }
 
   .btn-ctrl-action {
     width: 100%;
     justify-content: center;
-    min-height: 38px;
-    padding: 6px 10px;
-    font-size: 0.8rem;
+    text-align: center;
+    min-height: 46px;
+    padding: 8px 10px;
+    font-size: 0.82rem;
   }
 }
