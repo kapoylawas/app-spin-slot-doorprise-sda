@@ -428,3 +428,19 @@ export const SIDOARJO_KECAMATAN_DESA = {
 };
 
 export const SIDOARJO_KECAMATAN_LIST = Object.keys(SIDOARJO_KECAMATAN_DESA);
+
+export const LEMBAGA_OPTIONS = [
+  "MUSLIMAT",
+  "FATAYAT",
+  "ISHARI",
+  "GURU SD-SMP NEGERI",
+  "FKKTPQ",
+  "GURU MADIN",
+  "GURU SWASTA",
+  "OPD",
+  "STAF OPD",
+  "FORKOPIMDA",
+  "POLRES",
+  "POLPP",
+  "UMUM",
+];

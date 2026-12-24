@@ -752,6 +752,7 @@ const App = () => {
         nama: p.name,
         telp: p.phone,
         couponNumber: p.coupon_number || null,
+        lembaga: p.lembaga || "",
         instansi: p.nik ? maskNik(p.nik) : (p.instansi || "Peserta"),
         kecamatan: p.kecamatan || "-",
         desa: p.desa || p.village || p.desa_name || p.village_name || p.kelurahan || "-",
@@ -788,6 +789,7 @@ const App = () => {
         prizeId: r.prize_id,
         nama: r.participant?.name || "Peserta",
         couponNumber: r.participant?.coupon_number || null,
+        lembaga: r.participant?.lembaga || "",
         nik: r.participant?.nik ? String(r.participant.nik) : "-",
         maskedNik: r.participant?.nik ? maskNik(r.participant.nik) : (r.participant?.instansi || r.participant?.kab_name || "Peserta"),
         instansi: r.participant?.instansi || r.participant?.kab_name || "Peserta",
@@ -1254,6 +1256,7 @@ const App = () => {
     const q = mcSearchQuery.toLowerCase();
     return (
       (w.nama && w.nama.toLowerCase().includes(q)) ||
+      (w.lembaga && w.lembaga.toLowerCase().includes(q)) ||
       (w.instansi && w.instansi.toLowerCase().includes(q)) ||
       (w.kecamatan && w.kecamatan.toLowerCase().includes(q)) ||
       (w.desa && w.desa.toLowerCase().includes(q)) ||
@@ -1282,6 +1285,7 @@ const App = () => {
         "Hadiah": w.prize ? w.prize.toUpperCase() : "-",
         "Status": w.isDisqualified || w.statusText === "HANGUS" ? "HANGUS" : "SAH",
         "No. Kupon": w.couponNumber || "-",
+        "Lembaga": w.lembaga || "-",
         "Kecamatan": w.kecamatan || "-",
         "RT": w.rt || "-",
         "RW": w.rw || "-",
@@ -1970,7 +1974,13 @@ const App = () => {
                             {w.couponNumber || "-"}
                           </td>
                           <td data-label="Nama Pemenang" style={{ color: "#1a1a1a", fontSize: "1.05rem", fontWeight: "800" }}>
-                            {w.nama} {isLatest && <span style={{ fontSize: "0.8rem", color: "var(--color-orange)", marginLeft: "6px" }}>(Terbaru)</span>}
+                            {w.nama}
+                            {w.lembaga && (
+                              <div style={{ fontSize: "0.78rem", color: "#555", fontWeight: "700" }}>
+                                🏢 {w.lembaga}
+                              </div>
+                            )}
+                            {isLatest && <span style={{ fontSize: "0.8rem", color: "var(--color-orange)", marginLeft: "6px" }}>(Terbaru)</span>}
                           </td>
                           <td data-label="NIK (Lengkap)" style={{ fontWeight: "800", letterSpacing: "0.5px", color: "var(--text-dark)" }}>
                             {w.nik !== "-" ? w.nik : "-"}

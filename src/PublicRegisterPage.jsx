@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import axios from "axios";
 import "./PublicRegisterPage.css";
 import {
+  LEMBAGA_OPTIONS,
   SIDOARJO_KECAMATAN_DESA,
   SIDOARJO_KECAMATAN_LIST,
 } from "./data/sidoarjoWilayah";
@@ -89,6 +90,7 @@ const PublicRegisterPage = () => {
   const [formData, setFormData] = useState({
     nik: "",
     name: "",
+    lembaga: "",
     phone: "",
     kab_name: "Kab. Sidoarjo",
     kecamatan: "",
@@ -97,6 +99,7 @@ const PublicRegisterPage = () => {
     rw: "",
     email: "",
   });
+  const [customLembaga, setCustomLembaga] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [fieldErrors, setFieldErrors] = useState({});
   const [formBannerError, setFormBannerError] = useState("");
@@ -212,6 +215,8 @@ const PublicRegisterPage = () => {
 
     setSubmitting(true);
     try {
+      const resolvedLembaga =
+        formData.lembaga === "__OTHER__" ? customLembaga.trim() : formData.lembaga.trim();
       const payload = {
         nik: formData.nik.trim(),
         name: formData.name.trim(),
@@ -220,6 +225,7 @@ const PublicRegisterPage = () => {
         kecamatan: formData.kecamatan.trim(),
         desa: formData.desa.trim(),
       };
+      if (resolvedLembaga) payload.lembaga = resolvedLembaga;
       if (formData.rt.trim()) payload.rt = formData.rt.trim();
       if (formData.rw.trim()) payload.rw = formData.rw.trim();
       if (formData.email.trim()) payload.email = formData.email.trim();
@@ -329,6 +335,7 @@ const PublicRegisterPage = () => {
     setFormData({
       nik: "",
       name: "",
+      lembaga: "",
       phone: "",
       kab_name: "Kab. Sidoarjo",
       kecamatan: "",
@@ -337,6 +344,7 @@ const PublicRegisterPage = () => {
       rw: "",
       email: "",
     });
+    setCustomLembaga("");
     setFieldErrors({});
     setFormBannerError("");
   };
@@ -520,6 +528,40 @@ const PublicRegisterPage = () => {
                   />
                   {fieldErrors.name && (
                     <span className="pub-field-error">{fieldErrors.name[0]}</span>
+                  )}
+                </div>
+
+                <div className="pub-field-group">
+                  <label htmlFor="reg-lembaga">Lembaga / Instansi</label>
+                  <select
+                    id="reg-lembaga"
+                    value={formData.lembaga}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      handleInputChange("lembaga", val);
+                      if (val !== "__OTHER__") setCustomLembaga("");
+                    }}
+                    className={fieldErrors.lembaga ? "is-invalid" : ""}
+                  >
+                    <option value="">-- Pilih Lembaga / Instansi --</option>
+                    {LEMBAGA_OPTIONS.map((item) => (
+                      <option key={item} value={item}>
+                        {item}
+                      </option>
+                    ))}
+                    <option value="__OTHER__">Lainnya (Ketik Manual)</option>
+                  </select>
+                  {formData.lembaga === "__OTHER__" && (
+                    <input
+                      type="text"
+                      placeholder="Ketik nama lembaga / instansi..."
+                      value={customLembaga}
+                      onChange={(e) => setCustomLembaga(e.target.value)}
+                      style={{ marginTop: "6px" }}
+                    />
+                  )}
+                  {fieldErrors.lembaga && (
+                    <span className="pub-field-error">{fieldErrors.lembaga[0]}</span>
                   )}
                 </div>
 
