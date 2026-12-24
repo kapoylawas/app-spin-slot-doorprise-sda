@@ -434,7 +434,7 @@ export const LEMBAGA_OPTIONS = [
   "FATAYAT",
   "ISHARI",
   "GURU SD-SMP NEGERI",
-  "FKKTPQ",
+  "FKKTPQ/PGTPQ",
   "GURU MADIN",
   "GURU SWASTA",
   "OPD",
