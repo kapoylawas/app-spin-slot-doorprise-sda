@@ -522,42 +522,44 @@ body {
   color: #b5700a;
 }
 
-/* ====== Controls ====== */
+/* ====== Controls (Compact Remote-Control Bar) ====== */
 .console-controls {
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
+  flex-wrap: wrap;
+  justify-content: center;
   align-items: center;
-  gap: 14px;
+  gap: 10px;
 }
 
-/* Main CTA Button (Saweria-style thick-border button) */
+/* Main CTA Button (Compact Remote-Control Style) */
 .btn-draw-main {
   position: relative;
   background-color: var(--color-orange);
   color: var(--text-dark);
-  border: 4px solid #1a1a1a;
-  padding: 20px 64px;
-  border-radius: 60px;
+  border: 3px solid #1a1a1a;
+  padding: 10px 28px;
+  border-radius: 14px;
   font-family: var(--font-primary);
-  font-size: 1.6rem;
+  font-size: 1.05rem;
   font-weight: 900;
-  letter-spacing: 1px;
+  letter-spacing: 0.6px;
   cursor: pointer;
-  box-shadow: 5px 5px 0px #1a1a1a;
+  box-shadow: 4px 4px 0px #1a1a1a;
   transition: all 0.15s ease;
   outline: none;
   overflow: hidden;
 }
 
 .btn-draw-main:hover:not(:disabled) {
-  transform: translate(-3px, -3px);
-  box-shadow: 8px 8px 0px #1a1a1a;
+  transform: translate(-2px, -2px);
+  box-shadow: 6px 6px 0px #1a1a1a;
   background-color: var(--color-orange-hover);
 }
 
 .btn-draw-main:active:not(:disabled) {
   transform: translate(2px, 2px);
-  box-shadow: 2px 2px 0px #1a1a1a;
+  box-shadow: 1px 1px 0px #1a1a1a;
 }
 
 .btn-draw-main:disabled {
@@ -576,7 +578,7 @@ body {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 4px;
+  gap: 2px;
   position: relative;
   z-index: 1;
 }
@@ -587,30 +589,31 @@ body {
 }
 
 .btn-key-hint {
-  font-size: 0.85rem;
+  font-size: 0.68rem;
   font-weight: 800;
   color: rgba(26, 26, 26, 0.85);
-  background: rgba(255, 255, 255, 0.4);
-  padding: 4px 14px;
-  border-radius: 14px;
-  letter-spacing: 0.3px;
-  margin-top: 4px;
+  background: rgba(255, 255, 255, 0.45);
+  padding: 2px 10px;
+  border-radius: 10px;
+  letter-spacing: 0.2px;
+  margin-top: 2px;
   box-shadow: inset 0 0 0 1px rgba(0,0,0,0.12);
 }
 
 /* Secondary Reset Button */
 .btn-reset-secondary {
-  background: transparent;
+  background: #ffffff;
   color: var(--text-muted);
   border: var(--border-dashed);
-  padding: 8px 20px;
-  border-radius: 30px;
+  padding: 9px 14px;
+  border-radius: 12px;
   font-family: var(--font-primary);
-  font-size: 0.8rem;
-  font-weight: 700;
+  font-size: 0.78rem;
+  font-weight: 800;
   cursor: pointer;
   transition: all 0.15s;
   outline: none;
+  margin-right: 0 !important;
 }
 
 .btn-reset-secondary:hover:not(:disabled) {
@@ -2216,6 +2219,8 @@ body {
 .lucky-draw-root.is-fullscreen .slot-machine-console {
   flex: 1;
   min-height: 0;
+  margin: 0 auto;
+  padding: 10px 14px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -2225,6 +2230,78 @@ body {
 .lucky-draw-root.is-fullscreen .console-controls {
   margin-top: 8px;
   flex-shrink: 0;
+}
+
+/* Laptop & Shorter Desktop Viewport Responsiveness */
+@media (max-height: 880px) {
+  .lucky-draw-root.videotron-mode .sidoarjo-logo,
+  .lucky-draw-root.is-fullscreen .sidoarjo-logo {
+    height: 40px;
+  }
+
+  .lucky-draw-root.videotron-mode .main-title,
+  .lucky-draw-root.is-fullscreen .main-title {
+    font-size: 1.4rem;
+  }
+
+  .lucky-draw-root.videotron-mode .subtitle,
+  .lucky-draw-root.is-fullscreen .subtitle {
+    font-size: 0.74rem;
+  }
+
+  .lucky-draw-root.videotron-mode .card-header-icon,
+  .lucky-draw-root.is-fullscreen .card-header-icon {
+    display: none;
+  }
+
+  .lucky-draw-root.videotron-mode .prize-selection-panel,
+  .lucky-draw-root.is-fullscreen .prize-selection-panel {
+    padding: 8px 12px;
+  }
+
+  .lucky-draw-root.videotron-mode .slot-machine-viewport,
+  .lucky-draw-root.is-fullscreen .slot-machine-viewport {
+    height: 364px;
+  }
+}
+
+@media (max-height: 740px) {
+  .lucky-draw-root.videotron-mode .sidoarjo-logo,
+  .lucky-draw-root.is-fullscreen .sidoarjo-logo {
+    height: 32px;
+  }
+
+  .lucky-draw-root.videotron-mode .main-title,
+  .lucky-draw-root.is-fullscreen .main-title {
+    font-size: 1.2rem;
+  }
+
+  .lucky-draw-root.videotron-mode .stats-dashboard,
+  .lucky-draw-root.is-fullscreen .stats-dashboard {
+    margin-bottom: 6px;
+  }
+
+  .lucky-draw-root.videotron-mode .slot-machine-viewport,
+  .lucky-draw-root.is-fullscreen .slot-machine-viewport {
+    height: 312px;
+  }
+
+  .lucky-draw-root.videotron-mode .btn-key-hint,
+  .lucky-draw-root.is-fullscreen .btn-key-hint {
+    display: none;
+  }
+}
+
+@media (max-width: 1024px) {
+  .lucky-draw-root.videotron-mode {
+    height: auto;
+    max-height: none;
+    overflow-y: auto;
+  }
+
+  .lucky-draw-root.videotron-mode .lucky-draw-container.wide-layout {
+    overflow: visible;
+  }
 }
 
 .lucky-draw-root.videotron-mode .videotron-col-right,
